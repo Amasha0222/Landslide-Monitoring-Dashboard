@@ -190,6 +190,7 @@ button:hover {
     font-size: 14px;
     line-height: 1.8;
     margin-top: 12px;
+    white-space: pre-line;
 }
 
 .risk-note {
@@ -343,9 +344,7 @@ footer {
 
 <div class="container">
 
-    <!-- ================================= -->
     <!-- RISK ASSESSMENT -->
-    <!-- ================================= -->
 
     <h2 class="section-title">LANDSLIDE RISK ASSESSMENT</h2>
 
@@ -371,9 +370,7 @@ footer {
     </div>
 
 
-    <!-- ================================= -->
     <!-- SENSOR MONITORING -->
-    <!-- ================================= -->
 
     <h2 class="section-title">SENSOR MONITORING</h2>
 
@@ -421,9 +418,7 @@ footer {
     </p>
 
 
-    <!-- ================================= -->
     <!-- NBRO RISE RAINFALL MONITORING -->
-    <!-- ================================= -->
 
     <h2 class="section-title">NBRO / RISE RAINFALL MONITORING</h2>
 
@@ -481,7 +476,7 @@ const CHANNEL_ID = "3597466";
 const READ_API_KEY = "";
 
 const THINGSPEAK_URL =
-    `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2`
+    `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=1000`
     + (READ_API_KEY ? `&api_key=${READ_API_KEY}` : "");
 
 
@@ -489,29 +484,30 @@ const THINGSPEAK_URL =
 // 2. WARNING THRESHOLDS
 // ========================================
 
-// NBRO 24-hour rainfall thresholds
+// NBRO 24-hour rainfall thresholds (mm)
 
 const NBRO_ALERT = 75;
 const NBRO_WARNING = 100;
 const NBRO_EVACUATION = 150;
 
+// Current rainfall evacuation threshold (mm)
 
-// Soil moisture thresholds
-// PROVISIONAL: Validate through site soil calibration.
-
-const MOISTURE_ALERT = 70;
-const MOISTURE_WARNING = 85;
+const CURRENT_RAINFALL_EVACUATION = 75;
 
 
-// Tilt change rate thresholds
-// PROVISIONAL: Validate using field measurements.
+// Soil moisture thresholds (%)
 
-const TILT_ALERT_RATE = 0.01;
-const TILT_WARNING_RATE = 0.1;
+const MOISTURE_WARNING = 40;
+const MOISTURE_EVACUATION = 50;
 
 
-// Local rain sensor detection threshold.
-// Any reading above zero means rainfall is detected.
+// Tilt change thresholds (degrees/hour)
+
+const TILT_WARNING_RATE = 10;
+const TILT_EVACUATION_RATE = 10;
+
+
+// Local rain sensor detection threshold
 
 const RAIN_DETECTION_THRESHOLD = 0;
 
@@ -567,50 +563,78 @@ async function getThingSpeakData() {
         const rainSensor = Number(latest.field3);
 
         sensorData.tilt =
-            Number.isFinite(tilt) ? tilt : null;
+            latest.field1 !== null && latest.field1 !== undefined &&
+            latest.field1 !== "" && Number.isFinite(tilt)
+            ? tilt : null;
 
         sensorData.moisture =
-            Number.isFinite(moisture) ? moisture : null;
+            latest.field2 !== null && latest.field2 !== undefined &&
+            latest.field2 !== "" && Number.isFinite(moisture)
+            ? moisture : null;
 
         sensorData.rainSensor =
-            Number.isFinite(rainSensor) ? rainSensor : null;
+            latest.field3 !== null && latest.field3 !== undefined &&
+            latest.field3 !== "" && Number.isFinite(rainSensor)
+            ? rainSensor : null;
 
 
-        // Calculate tilt change rate using the two latest readings.
+        // ========================================
+        // CALCULATE TILT CHANGE OVER ONE HOUR
+        // ========================================
 
         sensorData.tiltRate = null;
 
         if (feeds.length >= 2) {
 
-            const previous = feeds[feeds.length - 2];
-
-            const previousTilt = Number(previous.field1);
-
-            const currentTilt = Number(latest.field1);
-
-            const previousTime =
-                new Date(previous.created_at).getTime();
-
             const currentTime =
                 new Date(latest.created_at).getTime();
 
-            const timeDifference =
-                (currentTime - previousTime) / 3600000;
+            const currentTilt = Number(latest.field1);
 
-            if (
-                Number.isFinite(previousTilt) &&
-                Number.isFinite(currentTilt) &&
-                timeDifference > 0
-            ) {
+            const targetTime = currentTime - 3600000;
 
-                sensorData.tiltRate =
-                    Math.abs(currentTilt - previousTilt) /
-                    timeDifference;
+            let previousFeed = null;
+            let previousTime = null;
+
+            for (let i = 0; i < feeds.length - 1; i++) {
+
+                const feedTime =
+                    new Date(feeds[i].created_at).getTime();
+
+                if (
+                    Number.isFinite(feedTime) &&
+                    feedTime <= targetTime &&
+                    (previousTime === null || feedTime > previousTime)
+                ) {
+
+                    previousTime = feedTime;
+                    previousFeed = feeds[i];
+                }
+            }
+
+            if (previousFeed !== null) {
+
+                const previousTilt = Number(previousFeed.field1);
+
+                const timeDifference =
+                    (currentTime - previousTime) / 3600000;
+
+                if (
+                    Number.isFinite(currentTilt) &&
+                    Number.isFinite(previousTilt) &&
+                    timeDifference >= 0.9 &&
+                    timeDifference <= 1.25
+                ) {
+
+                    sensorData.tiltRate =
+                        Math.abs(currentTilt - previousTilt) /
+                        timeDifference;
+                }
             }
         }
 
 
-        // Display sensor readings
+        // DISPLAY SENSOR READINGS
 
         document.getElementById("tilt").textContent =
             formatValue(sensorData.tilt);
@@ -625,7 +649,7 @@ async function getThingSpeakData() {
             formatValue(sensorData.tiltRate);
 
 
-        // Rain detection
+        // RAIN DETECTION
 
         const rainDetection =
             document.getElementById("rainDetection");
@@ -646,7 +670,6 @@ async function getThingSpeakData() {
 
             rainDetection.textContent =
                 "Rain detection: NO RAIN DETECTED";
-
         }
 
 
@@ -663,8 +686,6 @@ async function getThingSpeakData() {
         status.className = "good";
 
 
-        // Update overall risk level
-
         evaluateRisk();
 
     } catch (error) {
@@ -673,6 +694,21 @@ async function getThingSpeakData() {
             "ThingSpeak error: " + error.message;
 
         status.className = "error";
+
+        // Do not retain old sensor readings after a failed fetch.
+        sensorData.tilt = null;
+        sensorData.moisture = null;
+        sensorData.rainSensor = null;
+        sensorData.tiltRate = null;
+
+        document.getElementById("tilt").textContent = "--";
+        document.getElementById("moisture").textContent = "--";
+        document.getElementById("rainSensor").textContent = "--";
+        document.getElementById("tiltRate").textContent = "--";
+        document.getElementById("rainDetection").textContent =
+            "Rain detection: Unavailable";
+
+        evaluateRisk();
 
         console.error("ThingSpeak error:", error);
     }
@@ -720,7 +756,6 @@ async function getRISERainfall() {
 
         selectStations();
 
-
         const source =
             data.source ||
             data.network ||
@@ -744,8 +779,6 @@ async function getRISERainfall() {
                 : "Not available");
 
 
-        // Find the Kadugannawa R19 station
-
         updateNBROData();
 
         evaluateRisk();
@@ -753,6 +786,10 @@ async function getRISERainfall() {
     } catch (error) {
 
         nbroRainfall.valid = false;
+
+        nbroRainfall.current = null;
+        nbroRainfall.rainfall24h = null;
+        nbroRainfall.station = null;
 
         document.getElementById("riseStatus").textContent =
             "RISE connection error: " + error.message;
@@ -783,15 +820,11 @@ function updateNBROData() {
         const stationName =
             String(s.name || s.label || "").toLowerCase();
 
-        // Prefer exact R19 station identification.
-        // Also support Kadugannawa name matching.
-
         return (
             stationID === "R19" ||
             stationName.includes("kadugannawa")
         );
     });
-
 
     if (!station) {
 
@@ -804,24 +837,30 @@ function updateNBROData() {
         return;
     }
 
+    const current =
+        station.current_mm !== null &&
+        station.current_mm !== undefined &&
+        station.current_mm !== ""
+        ? Number(station.current_mm)
+        : null;
 
-    const current = Number(station.current_mm);
-
-    const rainfall24h = Number(station.rain_24h_mm);
+    const rainfall24h =
+        station.rain_24h_mm !== null &&
+        station.rain_24h_mm !== undefined &&
+        station.rain_24h_mm !== ""
+        ? Number(station.rain_24h_mm)
+        : null;
 
     const freshness =
         String(station.freshness_status || "unknown")
         .toLowerCase();
 
-
-    // Do not use old or stale rainfall observations.
-
     const freshEnough =
-        freshness !== "stale" &&
-        freshness !== "unknown";
-
+        freshness === "current" ||
+        freshness === "delayed";
 
     if (
+        rainfall24h === null ||
         !Number.isFinite(rainfall24h) ||
         rainfall24h < 0 ||
         !freshEnough
@@ -836,9 +875,12 @@ function updateNBROData() {
         return;
     }
 
-
     nbroRainfall.current =
-        Number.isFinite(current) ? current : null;
+        current !== null &&
+        Number.isFinite(current) &&
+        current >= 0
+        ? current
+        : null;
 
     nbroRainfall.rainfall24h = rainfall24h;
 
@@ -882,7 +924,6 @@ function selectStations() {
         return;
     }
 
-
     const matchingStations =
         rainfallStations.filter(station => {
 
@@ -900,11 +941,9 @@ function selectStations() {
             return searchText.includes(query);
         });
 
-
     count.textContent =
         matchingStations.length +
         " matching station(s) found.";
-
 
     results.innerHTML = "";
 
@@ -915,7 +954,6 @@ function selectStations() {
 
         return;
     }
-
 
     const stationGrid =
         document.createElement("div");
@@ -944,7 +982,6 @@ function createStationCard(station) {
 
     card.className = "station-card";
 
-
     const heading = document.createElement("h3");
 
     heading.textContent =
@@ -953,7 +990,6 @@ function createStationCard(station) {
         "Unknown Station";
 
     card.appendChild(heading);
-
 
     const id = document.createElement("div");
 
@@ -964,11 +1000,9 @@ function createStationCard(station) {
 
     card.appendChild(id);
 
-
     const values = document.createElement("div");
 
     values.className = "station-values";
-
 
     values.appendChild(
         createReading(
@@ -988,7 +1022,6 @@ function createStationCard(station) {
 
     card.appendChild(values);
 
-
     const meta = document.createElement("div");
 
     meta.className = "station-meta";
@@ -1002,7 +1035,6 @@ function createStationCard(station) {
     meta.textContent =
         "Last observation: " + observationTime;
 
-
     if (
         station.data_age_minutes !== null &&
         station.data_age_minutes !== undefined
@@ -1015,7 +1047,6 @@ function createStationCard(station) {
     }
 
     card.appendChild(meta);
-
 
     const freshness = String(
         station.freshness_status || "unknown"
@@ -1102,15 +1133,13 @@ function evaluateRisk() {
     const riskReasons =
         document.getElementById("riskReasons");
 
-
-    let risk = 0;
-
     // Risk levels:
     // 0 = Normal
     // 1 = Alert
     // 2 = Warning
     // 3 = Evacuation
 
+    let risk = 0;
 
     let reasons = [];
 
@@ -1125,182 +1154,261 @@ function evaluateRisk() {
         sensorData.rainSensor !== null &&
         sensorData.rainSensor > RAIN_DETECTION_THRESHOLD;
 
-
     if (sensorData.rainSensor !== null) {
 
         availableParameters++;
 
         if (rainDetected) {
 
-            risk = Math.max(risk, 1);
-
             reasons.push(
-                "ALERT: Rainfall detected by the local rain sensor."
+                "Rain sensor: Rainfall detected. NBRO rainfall thresholds are enabled."
             );
 
         } else {
 
             reasons.push(
-                "Local rain sensor: No rainfall detected. NBRO rainfall is excluded from risk assessment."
+                "Rain sensor: No rainfall detected. All NBRO rainfall warnings are disabled."
             );
         }
-    }
-
-
-    // =================================
-    // B. NBRO R19 RAINFALL
-    // =================================
-
-    // IMPORTANT:
-    // NBRO rainfall is considered ONLY when
-    // the local rain sensor detects rainfall.
-
-    if (rainDetected && nbroRainfall.valid) {
-
-        availableParameters++;
-
-        const rainfall = nbroRainfall.rainfall24h;
-
-
-        if (rainfall >= NBRO_EVACUATION) {
-
-            risk = Math.max(risk, 3);
-
-            reasons.push(
-                "EVACUATION: NBRO R19 24-hour rainfall has reached " +
-                rainfall.toFixed(2) +
-                " mm (150 mm or above)."
-            );
-
-        } else if (rainfall >= NBRO_WARNING) {
-
-            risk = Math.max(risk, 2);
-
-            reasons.push(
-                "WARNING: NBRO R19 24-hour rainfall has reached " +
-                rainfall.toFixed(2) +
-                " mm (100 mm or above)."
-            );
-
-        } else if (rainfall >= NBRO_ALERT) {
-
-            risk = Math.max(risk, 1);
-
-            reasons.push(
-                "ALERT: NBRO R19 24-hour rainfall has reached " +
-                rainfall.toFixed(2) +
-                " mm (75 mm or above)."
-            );
-
-        } else {
-
-            reasons.push(
-                "NBRO R19 rainfall: " +
-                rainfall.toFixed(2) +
-                " mm. Below the 75 mm threshold."
-            );
-        }
-
-    } else if (!rainDetected) {
-
-        reasons.push(
-            "NBRO R19 rainfall: NOT USED because the local rain sensor reads zero."
-        );
 
     } else {
 
         reasons.push(
-            "NBRO R19 rainfall: Data unavailable or outdated."
+            "Rain sensor: Reading unavailable."
         );
     }
 
 
     // =================================
-    // C. SOIL MOISTURE
+    // B. NBRO R19 RAINFALL ASSESSMENT
     // =================================
 
-    if (sensorData.moisture !== null) {
+    if (rainDetected) {
+
+        if (nbroRainfall.valid) {
+
+            availableParameters++;
+
+            const rainfall =
+                nbroRainfall.rainfall24h;
+
+            const currentRainfall =
+                nbroRainfall.current;
+
+
+            // EVACUATION: 24-hour rainfall >= 150 mm
+
+            if (rainfall >= NBRO_EVACUATION) {
+
+                risk = Math.max(risk, 3);
+
+                reasons.push(
+                    "EVACUATION: NBRO 24-hour rainfall is " +
+                    rainfall.toFixed(2) +
+                    " mm (150 mm or above)."
+                );
+
+            }
+
+            // EVACUATION: Current rainfall >= 75 mm
+
+            else if (
+                currentRainfall !== null &&
+                currentRainfall >= CURRENT_RAINFALL_EVACUATION
+            ) {
+
+                risk = Math.max(risk, 3);
+
+                reasons.push(
+                    "EVACUATION: NBRO current rainfall is " +
+                    currentRainfall.toFixed(2) +
+                    " mm (75 mm or above)."
+                );
+
+            }
+
+            // WARNING: 24-hour rainfall >= 100 mm
+
+            else if (rainfall >= NBRO_WARNING) {
+
+                risk = Math.max(risk, 2);
+
+                reasons.push(
+                    "WARNING: NBRO 24-hour rainfall is " +
+                    rainfall.toFixed(2) +
+                    " mm (100 mm or above)."
+                );
+
+            }
+
+            // ALERT: 24-hour rainfall >= 75 mm
+
+            else if (rainfall >= NBRO_ALERT) {
+
+                risk = Math.max(risk, 1);
+
+                reasons.push(
+                    "ALERT: NBRO 24-hour rainfall is " +
+                    rainfall.toFixed(2) +
+                    " mm (75 mm or above)."
+                );
+
+            }
+
+            else {
+
+                reasons.push(
+                    "NBRO rainfall: 24-hour rainfall is " +
+                    rainfall.toFixed(2) +
+                    " mm, below the 75 mm threshold."
+                );
+            }
+
+
+            if (currentRainfall !== null) {
+
+                reasons.push(
+                    "NBRO current rainfall: " +
+                    currentRainfall.toFixed(2) +
+                    " mm."
+                );
+
+            } else {
+
+                reasons.push(
+                    "NBRO current rainfall: Data unavailable."
+                );
+            }
+
+        } else {
+
+            reasons.push(
+                "NBRO R19 rainfall: Data unavailable or outdated."
+            );
+        }
+
+    } else {
+
+        reasons.push(
+            "NBRO rainfall assessment disabled because the local rain sensor reading is zero or unavailable."
+        );
+    }
+
+
+    // =================================
+    // C. SOIL MOISTURE ASSESSMENT
+    // =================================
+
+    if (
+        sensorData.moisture !== null &&
+        Number.isFinite(sensorData.moisture)
+    ) {
 
         availableParameters++;
 
         const moisture = sensorData.moisture;
 
 
-        if (moisture >= MOISTURE_WARNING) {
+        // EVACUATION: Soil moisture >= 50%
+
+        if (moisture >= MOISTURE_EVACUATION) {
+
+            risk = Math.max(risk, 3);
+
+            reasons.push(
+                "EVACUATION: Soil moisture is " +
+                moisture.toFixed(2) +
+                "% (50% or above)."
+            );
+
+        }
+
+        // WARNING: Soil moisture >= 40%
+
+        else if (moisture >= MOISTURE_WARNING) {
 
             risk = Math.max(risk, 2);
 
             reasons.push(
                 "WARNING: Soil moisture is " +
                 moisture.toFixed(2) +
-                "%. High moisture condition."
+                "% (40% or above)."
             );
 
-        } else if (moisture >= MOISTURE_ALERT) {
+        }
 
-            risk = Math.max(risk, 1);
-
-            reasons.push(
-                "ALERT: Soil moisture is " +
-                moisture.toFixed(2) +
-                "%. Elevated moisture condition."
-            );
-
-        } else {
+        else {
 
             reasons.push(
                 "Soil moisture: " +
                 moisture.toFixed(2) +
-                "%. Below the alert threshold."
-            );
-        }
-    }
-
-
-    // =================================
-    // D. TILT CHANGE RATE
-    // =================================
-
-    if (sensorData.tiltRate !== null) {
-
-        availableParameters++;
-
-        const rate = sensorData.tiltRate;
-
-
-        if (rate >= TILT_WARNING_RATE) {
-
-            risk = Math.max(risk, 2);
-
-            reasons.push(
-                "WARNING: Tilt change rate is " +
-                rate.toFixed(4) +
-                " degrees/hour."
-            );
-
-        } else if (rate >= TILT_ALERT_RATE) {
-
-            risk = Math.max(risk, 1);
-
-            reasons.push(
-                "ALERT: Tilt change rate is " +
-                rate.toFixed(4) +
-                " degrees/hour."
-            );
-
-        } else {
-
-            reasons.push(
-                "Tilt change rate: " +
-                rate.toFixed(4) +
-                " degrees/hour. Below the alert threshold."
+                "%. Below the 40% warning threshold."
             );
         }
 
     } else {
 
         reasons.push(
-            "Tilt change rate: Insufficient successive readings."
+            "Soil moisture: Reading unavailable."
+        );
+    }
+
+
+    // =================================
+    // D. TILT CHANGE ASSESSMENT
+    // =================================
+
+    if (
+        sensorData.tiltRate !== null &&
+        Number.isFinite(sensorData.tiltRate)
+    ) {
+
+        availableParameters++;
+
+        const rate = sensorData.tiltRate;
+
+
+        // EVACUATION: Tilt change GREATER than 10 degrees/hour
+
+        if (rate > TILT_EVACUATION_RATE) {
+
+            risk = Math.max(risk, 3);
+
+            reasons.push(
+                "EVACUATION: Tilt change is " +
+                rate.toFixed(2) +
+                " degrees/hour (greater than 10 degrees/hour)."
+            );
+
+        }
+
+        // WARNING: Tilt change EQUAL TO 10 degrees/hour
+
+        else if (rate >= TILT_WARNING_RATE) {
+
+            risk = Math.max(risk, 2);
+
+            reasons.push(
+                "WARNING: Tilt change is " +
+                rate.toFixed(2) +
+                " degrees/hour (10 degrees/hour)."
+            );
+
+        }
+
+        else {
+
+            reasons.push(
+                "Tilt change: " +
+                rate.toFixed(2) +
+                " degrees/hour. Below the 10 degrees/hour threshold."
+            );
+        }
+
+    } else {
+
+        reasons.push(
+            "Tilt change: One-hour comparison data unavailable."
         );
     }
 
@@ -1311,7 +1419,6 @@ function evaluateRisk() {
 
     riskCard.className = "risk-card";
 
-
     if (availableParameters === 0) {
 
         riskCard.classList.add("risk-unknown");
@@ -1319,12 +1426,14 @@ function evaluateRisk() {
         riskLevel.textContent =
             "DATA UNAVAILABLE";
 
-        riskReasons.innerHTML =
-            reasons.map(reason => "• " + reason).join("<br>");
+        riskReasons.textContent =
+            reasons.map(reason => "• " + reason).join("\n");
 
         return;
     }
 
+
+    // EVACUATION HAS HIGHEST PRIORITY
 
     if (risk === 3) {
 
@@ -1333,21 +1442,33 @@ function evaluateRisk() {
         riskLevel.textContent =
             "EVACUATION";
 
-    } else if (risk === 2) {
+    }
+
+    // WARNING HAS SECOND PRIORITY
+
+    else if (risk === 2) {
 
         riskCard.classList.add("risk-warning");
 
         riskLevel.textContent =
             "WARNING";
 
-    } else if (risk === 1) {
+    }
+
+    // ALERT HAS THIRD PRIORITY
+
+    else if (risk === 1) {
 
         riskCard.classList.add("risk-alert");
 
         riskLevel.textContent =
             "ALERT";
 
-    } else {
+    }
+
+    // NORMAL CONDITION
+
+    else {
 
         riskCard.classList.add("risk-normal");
 
@@ -1356,8 +1477,8 @@ function evaluateRisk() {
     }
 
 
-    riskReasons.innerHTML =
-        reasons.map(reason => "• " + reason).join("<br>");
+    riskReasons.textContent =
+        reasons.map(reason => "• " + reason).join("\n");
 }
 
 
