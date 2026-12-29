@@ -1,0 +1,1408 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Landslide Monitoring Dashboard</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+header {
+    background: #142d4e;
+    color: white;
+    padding: 25px 15px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0 0 10px;
+    font-size: 25px;
+}
+
+header p {
+    margin: 5px;
+    color: #cbd5e1;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 25px auto;
+    padding: 0 15px;
+}
+
+.section-title {
+    margin: 25px 0 15px;
+    color: #142d4e;
+    font-size: 20px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+.card h3 {
+    margin: 0 0 15px;
+    font-size: 15px;
+    color: #64748b;
+}
+
+.value {
+    font-size: 30px;
+    font-weight: bold;
+    color: #142d4e;
+}
+
+.unit {
+    font-size: 15px;
+    color: #64748b;
+}
+
+.status {
+    font-size: 12px;
+    margin-top: 12px;
+    color: #64748b;
+}
+
+input {
+    padding: 12px;
+    width: 100%;
+    max-width: 400px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+button {
+    padding: 12px 18px;
+    border: none;
+    background: #1675b9;
+    color: white;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+button:hover {
+    background: #105b91;
+}
+
+#riseStatus, #thingspeakStatus {
+    font-size: 13px;
+    margin-top: 12px;
+}
+
+.good {
+    color: #15803d;
+}
+
+.warning {
+    color: #d97706;
+}
+
+.error {
+    color: #dc2626;
+}
+
+/* RISK ASSESSMENT */
+
+.risk-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    border-left: 7px solid #94a3b8;
+}
+
+.risk-card h3 {
+    margin: 0 0 12px;
+    color: #64748b;
+    font-size: 15px;
+}
+
+.risk-level {
+    font-size: 30px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.risk-normal {
+    border-left-color: #16a34a;
+}
+
+.risk-normal .risk-level {
+    color: #15803d;
+}
+
+.risk-alert {
+    border-left-color: #eab308;
+}
+
+.risk-alert .risk-level {
+    color: #ca8a04;
+}
+
+.risk-warning {
+    border-left-color: #ea580c;
+}
+
+.risk-warning .risk-level {
+    color: #ea580c;
+}
+
+.risk-evacuation {
+    border-left-color: #dc2626;
+}
+
+.risk-evacuation .risk-level {
+    color: #dc2626;
+}
+
+.risk-unknown {
+    border-left-color: #64748b;
+}
+
+.risk-unknown .risk-level {
+    color: #64748b;
+}
+
+#riskReasons {
+    font-size: 14px;
+    line-height: 1.8;
+    margin-top: 12px;
+}
+
+.risk-note {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 15px;
+    line-height: 1.6;
+}
+
+/* RISE STATION CARDS */
+
+.station-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin-top: 18px;
+}
+
+.station-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    min-width: 0;
+}
+
+.station-card h3 {
+    color: #142d4e;
+    font-size: 17px;
+    margin: 0 0 8px;
+}
+
+.station-id {
+    color: #64748b;
+    font-size: 12px;
+    margin-bottom: 15px;
+}
+
+.station-values {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.station-reading {
+    background: white;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+.station-reading p {
+    color: #64748b;
+    font-size: 12px;
+    margin: 0 0 8px;
+}
+
+.station-reading strong {
+    font-size: 23px;
+    color: #142d4e;
+}
+
+.station-meta {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 13px;
+    line-height: 1.6;
+}
+
+.freshness {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: bold;
+    margin-top: 8px;
+}
+
+.fresh-current {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.fresh-delayed {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.fresh-stale {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.fresh-unknown {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.station-note {
+    background: #eff6ff;
+    border-left: 4px solid #1675b9;
+    padding: 12px 15px;
+    border-radius: 5px;
+    color: #142d4e;
+    font-size: 13px;
+    margin-bottom: 18px;
+    font-weight: bold;
+}
+
+#stationResults {
+    margin-top: 15px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+@media (min-width: 700px) {
+    .grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .station-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 450px) {
+    .value {
+        font-size: 25px;
+    }
+
+    .station-reading strong {
+        font-size: 20px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>LANDSLIDE MONITORING SYSTEM</h1>
+    <p>(Prototype test data) Visit NBRO for official data</p>
+    <p>Kadugannawa based study</p>
+</header>
+
+<div class="container">
+
+    <!-- ================================= -->
+    <!-- RISK ASSESSMENT -->
+    <!-- ================================= -->
+
+    <h2 class="section-title">LANDSLIDE RISK ASSESSMENT</h2>
+
+    <div class="risk-card risk-unknown" id="riskCard">
+
+        <h3>OVERALL RISK LEVEL</h3>
+
+        <div class="risk-level" id="riskLevel">
+            WAITING FOR DATA
+        </div>
+
+        <div id="riskReasons">
+            Waiting for sensor and NBRO rainfall readings...
+        </div>
+
+        <div class="risk-note">
+            Risk assessment is based on the available prototype
+            sensor readings and NBRO rainfall information.
+            This dashboard is a research prototype and is not
+            an official NBRO evacuation warning system.
+        </div>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- SENSOR MONITORING -->
+    <!-- ================================= -->
+
+    <h2 class="section-title">SENSOR MONITORING</h2>
+
+    <div class="grid">
+
+        <div class="card">
+            <h3>Overall Tilt Angle</h3>
+            <div class="value">
+                <span id="tilt">--</span>
+                <span class="unit">°</span>
+            </div>
+            <div class="status">MPU6050 Sensor</div>
+            <div class="status">
+                Tilt change rate: <span id="tiltRate">--</span> °/hour
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Soil Moisture</h3>
+            <div class="value">
+                <span id="moisture">--</span>
+                <span class="unit">%</span>
+            </div>
+            <div class="status">Capacitive Soil Moisture Sensor</div>
+        </div>
+
+        <div class="card">
+            <h3>Rainfall Sensor Reading</h3>
+            <div class="value">
+                <span id="rainSensor">--</span>
+                <span class="unit">%</span>
+            </div>
+            <div class="status">ESP32 Rainfall Sensor</div>
+            <div class="status" id="rainDetection">
+                Rain detection: Waiting
+            </div>
+        </div>
+
+    </div>
+
+    <p id="thingspeakStatus">Connecting to ThingSpeak...</p>
+
+    <p class="status" id="sensorTime">
+        Last sensor update: --
+    </p>
+
+
+    <!-- ================================= -->
+    <!-- NBRO RISE RAINFALL MONITORING -->
+    <!-- ================================= -->
+
+    <h2 class="section-title">NBRO / RISE RAINFALL MONITORING</h2>
+
+    <div class="card">
+
+        <div class="station-note">
+            Kadugannawa station code - R19
+        </div>
+
+        <h3>Search rainfall monitoring stations</h3>
+
+        <input
+            type="text"
+            id="stationSearch"
+            value="Kadugannawa"
+            placeholder="Enter station name, district or ID"
+        >
+
+        <br>
+
+        <button onclick="selectStations()">Search Stations</button>
+
+        <p id="stationCount" class="status">
+            Waiting for RISE station data...
+        </p>
+
+        <div id="stationResults">
+            Loading rainfall station data...
+        </div>
+
+        <p id="riseStatus">Connecting to RISE...</p>
+
+        <p class="status" id="riseTime">
+            Last rainfall update: --
+        </p>
+
+    </div>
+
+</div>
+
+<footer>
+    Landslide Risk Monitoring Research Project<br>
+    A1 Road - Kandy–Kegalle Section, Sri Lanka
+</footer>
+
+
+<script>
+
+// ========================================
+// 1. THINGSPEAK CONFIGURATION
+// ========================================
+
+const CHANNEL_ID = "3597466";
+
+const READ_API_KEY = "";
+
+const THINGSPEAK_URL =
+    `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=2`
+    + (READ_API_KEY ? `&api_key=${READ_API_KEY}` : "");
+
+
+// ========================================
+// 2. WARNING THRESHOLDS
+// ========================================
+
+// NBRO 24-hour rainfall thresholds
+
+const NBRO_ALERT = 75;
+const NBRO_WARNING = 100;
+const NBRO_EVACUATION = 150;
+
+
+// Soil moisture thresholds
+// PROVISIONAL: Validate through site soil calibration.
+
+const MOISTURE_ALERT = 70;
+const MOISTURE_WARNING = 85;
+
+
+// Tilt change rate thresholds
+// PROVISIONAL: Validate using field measurements.
+
+const TILT_ALERT_RATE = 0.01;
+const TILT_WARNING_RATE = 0.1;
+
+
+// Local rain sensor detection threshold.
+// Any reading above zero means rainfall is detected.
+
+const RAIN_DETECTION_THRESHOLD = 0;
+
+
+// ========================================
+// 3. STORE LATEST SENSOR READINGS
+// ========================================
+
+let sensorData = {
+    tilt: null,
+    moisture: null,
+    rainSensor: null,
+    tiltRate: null
+};
+
+let nbroRainfall = {
+    current: null,
+    rainfall24h: null,
+    valid: false,
+    station: null
+};
+
+
+// ========================================
+// 4. GET THINGSPEAK SENSOR DATA
+// ========================================
+
+async function getThingSpeakData() {
+
+    const status =
+        document.getElementById("thingspeakStatus");
+
+    try {
+
+        const response = await fetch(THINGSPEAK_URL);
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data.feeds || data.feeds.length === 0) {
+            throw new Error("No sensor readings available");
+        }
+
+        const feeds = data.feeds;
+
+        const latest = feeds[feeds.length - 1];
+
+        const tilt = Number(latest.field1);
+        const moisture = Number(latest.field2);
+        const rainSensor = Number(latest.field3);
+
+        sensorData.tilt =
+            Number.isFinite(tilt) ? tilt : null;
+
+        sensorData.moisture =
+            Number.isFinite(moisture) ? moisture : null;
+
+        sensorData.rainSensor =
+            Number.isFinite(rainSensor) ? rainSensor : null;
+
+
+        // Calculate tilt change rate using the two latest readings.
+
+        sensorData.tiltRate = null;
+
+        if (feeds.length >= 2) {
+
+            const previous = feeds[feeds.length - 2];
+
+            const previousTilt = Number(previous.field1);
+
+            const currentTilt = Number(latest.field1);
+
+            const previousTime =
+                new Date(previous.created_at).getTime();
+
+            const currentTime =
+                new Date(latest.created_at).getTime();
+
+            const timeDifference =
+                (currentTime - previousTime) / 3600000;
+
+            if (
+                Number.isFinite(previousTilt) &&
+                Number.isFinite(currentTilt) &&
+                timeDifference > 0
+            ) {
+
+                sensorData.tiltRate =
+                    Math.abs(currentTilt - previousTilt) /
+                    timeDifference;
+            }
+        }
+
+
+        // Display sensor readings
+
+        document.getElementById("tilt").textContent =
+            formatValue(sensorData.tilt);
+
+        document.getElementById("moisture").textContent =
+            formatValue(sensorData.moisture);
+
+        document.getElementById("rainSensor").textContent =
+            formatValue(sensorData.rainSensor);
+
+        document.getElementById("tiltRate").textContent =
+            formatValue(sensorData.tiltRate);
+
+
+        // Rain detection
+
+        const rainDetection =
+            document.getElementById("rainDetection");
+
+        if (sensorData.rainSensor === null) {
+
+            rainDetection.textContent =
+                "Rain detection: Unavailable";
+
+        } else if (
+            sensorData.rainSensor > RAIN_DETECTION_THRESHOLD
+        ) {
+
+            rainDetection.textContent =
+                "Rain detection: RAIN DETECTED";
+
+        } else {
+
+            rainDetection.textContent =
+                "Rain detection: NO RAIN DETECTED";
+
+        }
+
+
+        if (latest.created_at) {
+
+            document.getElementById("sensorTime").textContent =
+                "Last sensor update: " +
+                new Date(latest.created_at).toLocaleString();
+        }
+
+        status.textContent =
+            "ThingSpeak connection successful";
+
+        status.className = "good";
+
+
+        // Update overall risk level
+
+        evaluateRisk();
+
+    } catch (error) {
+
+        status.textContent =
+            "ThingSpeak error: " + error.message;
+
+        status.className = "error";
+
+        console.error("ThingSpeak error:", error);
+    }
+}
+
+
+// ========================================
+// 5. CLOUDFLARE WORKER CONFIGURATION
+// ========================================
+
+const RISE_URL =
+    "https://rise-rainfall-proxy.kaushaniamasha02.workers.dev/";
+
+let rainfallStations = [];
+
+
+// ========================================
+// 6. GET RISE RAINFALL DATA
+// ========================================
+
+async function getRISERainfall() {
+
+    const status =
+        document.getElementById("riseStatus");
+
+    try {
+
+        const response = await fetch(RISE_URL);
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        const stations =
+            data.stations ||
+            (data.data && data.data.stations);
+
+        if (!Array.isArray(stations)) {
+            throw new Error("Station data not found in RISE response");
+        }
+
+        rainfallStations = stations;
+
+        selectStations();
+
+
+        const source =
+            data.source ||
+            data.network ||
+            "NBRO RISE";
+
+        const mode = data.mode || "Unknown";
+
+        status.textContent =
+            "RISE connected | Source: " + source +
+            " | Mode: " + mode +
+            " | Data status: " + (data.data_status || "Unknown");
+
+        status.className =
+            data.data_status === "available" ? "good" : "warning";
+
+
+        document.getElementById("riseTime").textContent =
+            "API fetched: " +
+            (data.fetched_at
+                ? new Date(data.fetched_at).toLocaleString()
+                : "Not available");
+
+
+        // Find the Kadugannawa R19 station
+
+        updateNBROData();
+
+        evaluateRisk();
+
+    } catch (error) {
+
+        nbroRainfall.valid = false;
+
+        document.getElementById("riseStatus").textContent =
+            "RISE connection error: " + error.message;
+
+        document.getElementById("riseStatus").className = "error";
+
+        document.getElementById("stationResults").textContent =
+            "Unable to retrieve rainfall station data.";
+
+        evaluateRisk();
+
+        console.error("RISE error:", error);
+    }
+}
+
+
+// ========================================
+// 7. IDENTIFY KADUGANNAWA R19 STATION
+// ========================================
+
+function updateNBROData() {
+
+    const station = rainfallStations.find(s => {
+
+        const stationID =
+            String(s.id || "").trim().toUpperCase();
+
+        const stationName =
+            String(s.name || s.label || "").toLowerCase();
+
+        // Prefer exact R19 station identification.
+        // Also support Kadugannawa name matching.
+
+        return (
+            stationID === "R19" ||
+            stationName.includes("kadugannawa")
+        );
+    });
+
+
+    if (!station) {
+
+        nbroRainfall.valid = false;
+
+        nbroRainfall.current = null;
+        nbroRainfall.rainfall24h = null;
+        nbroRainfall.station = null;
+
+        return;
+    }
+
+
+    const current = Number(station.current_mm);
+
+    const rainfall24h = Number(station.rain_24h_mm);
+
+    const freshness =
+        String(station.freshness_status || "unknown")
+        .toLowerCase();
+
+
+    // Do not use old or stale rainfall observations.
+
+    const freshEnough =
+        freshness !== "stale" &&
+        freshness !== "unknown";
+
+
+    if (
+        !Number.isFinite(rainfall24h) ||
+        rainfall24h < 0 ||
+        !freshEnough
+    ) {
+
+        nbroRainfall.valid = false;
+
+        nbroRainfall.current = null;
+        nbroRainfall.rainfall24h = null;
+        nbroRainfall.station = station;
+
+        return;
+    }
+
+
+    nbroRainfall.current =
+        Number.isFinite(current) ? current : null;
+
+    nbroRainfall.rainfall24h = rainfall24h;
+
+    nbroRainfall.valid = true;
+
+    nbroRainfall.station = station;
+}
+
+
+// ========================================
+// 8. SEARCH AND DISPLAY MATCHING STATIONS
+// ========================================
+
+function selectStations() {
+
+    const query =
+        document.getElementById("stationSearch")
+        .value.trim().toLowerCase();
+
+    const results =
+        document.getElementById("stationResults");
+
+    const count =
+        document.getElementById("stationCount");
+
+    if (!rainfallStations.length) {
+
+        results.textContent =
+            "RISE station data is not available yet.";
+
+        return;
+    }
+
+    if (!query) {
+
+        results.textContent =
+            "Please enter a station name or ID.";
+
+        count.textContent = "No search entered.";
+
+        return;
+    }
+
+
+    const matchingStations =
+        rainfallStations.filter(station => {
+
+            const searchText = [
+                station.name,
+                station.label,
+                station.id,
+                station.district,
+                station.popup_html
+            ]
+            .map(value => String(value || ""))
+            .join(" ")
+            .toLowerCase();
+
+            return searchText.includes(query);
+        });
+
+
+    count.textContent =
+        matchingStations.length +
+        " matching station(s) found.";
+
+
+    results.innerHTML = "";
+
+    if (matchingStations.length === 0) {
+
+        results.textContent =
+            "No matching stations found. Try another station name or ID.";
+
+        return;
+    }
+
+
+    const stationGrid =
+        document.createElement("div");
+
+    stationGrid.className = "station-grid";
+
+    matchingStations.forEach(station => {
+
+        stationGrid.appendChild(
+            createStationCard(station)
+        );
+
+    });
+
+    results.appendChild(stationGrid);
+}
+
+
+// ========================================
+// 9. CREATE EACH RISE STATION CARD
+// ========================================
+
+function createStationCard(station) {
+
+    const card = document.createElement("div");
+
+    card.className = "station-card";
+
+
+    const heading = document.createElement("h3");
+
+    heading.textContent =
+        station.label ||
+        station.name ||
+        "Unknown Station";
+
+    card.appendChild(heading);
+
+
+    const id = document.createElement("div");
+
+    id.className = "station-id";
+
+    id.textContent =
+        "Station ID: " + (station.id || "Unavailable");
+
+    card.appendChild(id);
+
+
+    const values = document.createElement("div");
+
+    values.className = "station-values";
+
+
+    values.appendChild(
+        createReading(
+            "Current Rainfall",
+            station.current_mm,
+            "mm"
+        )
+    );
+
+    values.appendChild(
+        createReading(
+            "24-Hour Rainfall",
+            station.rain_24h_mm,
+            "mm"
+        )
+    );
+
+    card.appendChild(values);
+
+
+    const meta = document.createElement("div");
+
+    meta.className = "station-meta";
+
+    const observationTime =
+        station.last_update ||
+        station.last_data ||
+        station.observed_at_utc ||
+        "Unavailable";
+
+    meta.textContent =
+        "Last observation: " + observationTime;
+
+
+    if (
+        station.data_age_minutes !== null &&
+        station.data_age_minutes !== undefined
+    ) {
+
+        meta.textContent +=
+            " | Data age: " +
+            Number(station.data_age_minutes).toFixed(1) +
+            " minutes";
+    }
+
+    card.appendChild(meta);
+
+
+    const freshness = String(
+        station.freshness_status || "unknown"
+    ).toLowerCase();
+
+    const badge = document.createElement("span");
+
+    badge.className =
+        "freshness " + getFreshnessClass(freshness);
+
+    badge.textContent = freshness.toUpperCase();
+
+    card.appendChild(badge);
+
+    return card;
+}
+
+
+// ========================================
+// 10. CREATE RAINFALL READING
+// ========================================
+
+function createReading(label, value, unit) {
+
+    const reading = document.createElement("div");
+
+    reading.className = "station-reading";
+
+    const title = document.createElement("p");
+
+    title.textContent = label;
+
+    const number = document.createElement("strong");
+
+    const formatted = formatValue(value);
+
+    number.textContent =
+        formatted === "--"
+        ? "Unavailable"
+        : formatted + " " + unit;
+
+    reading.appendChild(title);
+
+    reading.appendChild(number);
+
+    return reading;
+}
+
+
+// ========================================
+// 11. FRESHNESS STATUS COLOURS
+// ========================================
+
+function getFreshnessClass(status) {
+
+    if (status === "current") {
+        return "fresh-current";
+    }
+
+    if (status === "delayed") {
+        return "fresh-delayed";
+    }
+
+    if (status === "stale") {
+        return "fresh-stale";
+    }
+
+    return "fresh-unknown";
+}
+
+
+// ========================================
+// 12. OVERALL LANDSLIDE RISK ASSESSMENT
+// ========================================
+
+function evaluateRisk() {
+
+    const riskCard =
+        document.getElementById("riskCard");
+
+    const riskLevel =
+        document.getElementById("riskLevel");
+
+    const riskReasons =
+        document.getElementById("riskReasons");
+
+
+    let risk = 0;
+
+    // Risk levels:
+    // 0 = Normal
+    // 1 = Alert
+    // 2 = Warning
+    // 3 = Evacuation
+
+
+    let reasons = [];
+
+    let availableParameters = 0;
+
+
+    // =================================
+    // A. LOCAL RAIN SENSOR
+    // =================================
+
+    const rainDetected =
+        sensorData.rainSensor !== null &&
+        sensorData.rainSensor > RAIN_DETECTION_THRESHOLD;
+
+
+    if (sensorData.rainSensor !== null) {
+
+        availableParameters++;
+
+        if (rainDetected) {
+
+            risk = Math.max(risk, 1);
+
+            reasons.push(
+                "ALERT: Rainfall detected by the local rain sensor."
+            );
+
+        } else {
+
+            reasons.push(
+                "Local rain sensor: No rainfall detected. NBRO rainfall is excluded from risk assessment."
+            );
+        }
+    }
+
+
+    // =================================
+    // B. NBRO R19 RAINFALL
+    // =================================
+
+    // IMPORTANT:
+    // NBRO rainfall is considered ONLY when
+    // the local rain sensor detects rainfall.
+
+    if (rainDetected && nbroRainfall.valid) {
+
+        availableParameters++;
+
+        const rainfall = nbroRainfall.rainfall24h;
+
+
+        if (rainfall >= NBRO_EVACUATION) {
+
+            risk = Math.max(risk, 3);
+
+            reasons.push(
+                "EVACUATION: NBRO R19 24-hour rainfall has reached " +
+                rainfall.toFixed(2) +
+                " mm (150 mm or above)."
+            );
+
+        } else if (rainfall >= NBRO_WARNING) {
+
+            risk = Math.max(risk, 2);
+
+            reasons.push(
+                "WARNING: NBRO R19 24-hour rainfall has reached " +
+                rainfall.toFixed(2) +
+                " mm (100 mm or above)."
+            );
+
+        } else if (rainfall >= NBRO_ALERT) {
+
+            risk = Math.max(risk, 1);
+
+            reasons.push(
+                "ALERT: NBRO R19 24-hour rainfall has reached " +
+                rainfall.toFixed(2) +
+                " mm (75 mm or above)."
+            );
+
+        } else {
+
+            reasons.push(
+                "NBRO R19 rainfall: " +
+                rainfall.toFixed(2) +
+                " mm. Below the 75 mm threshold."
+            );
+        }
+
+    } else if (!rainDetected) {
+
+        reasons.push(
+            "NBRO R19 rainfall: NOT USED because the local rain sensor reads zero."
+        );
+
+    } else {
+
+        reasons.push(
+            "NBRO R19 rainfall: Data unavailable or outdated."
+        );
+    }
+
+
+    // =================================
+    // C. SOIL MOISTURE
+    // =================================
+
+    if (sensorData.moisture !== null) {
+
+        availableParameters++;
+
+        const moisture = sensorData.moisture;
+
+
+        if (moisture >= MOISTURE_WARNING) {
+
+            risk = Math.max(risk, 2);
+
+            reasons.push(
+                "WARNING: Soil moisture is " +
+                moisture.toFixed(2) +
+                "%. High moisture condition."
+            );
+
+        } else if (moisture >= MOISTURE_ALERT) {
+
+            risk = Math.max(risk, 1);
+
+            reasons.push(
+                "ALERT: Soil moisture is " +
+                moisture.toFixed(2) +
+                "%. Elevated moisture condition."
+            );
+
+        } else {
+
+            reasons.push(
+                "Soil moisture: " +
+                moisture.toFixed(2) +
+                "%. Below the alert threshold."
+            );
+        }
+    }
+
+
+    // =================================
+    // D. TILT CHANGE RATE
+    // =================================
+
+    if (sensorData.tiltRate !== null) {
+
+        availableParameters++;
+
+        const rate = sensorData.tiltRate;
+
+
+        if (rate >= TILT_WARNING_RATE) {
+
+            risk = Math.max(risk, 2);
+
+            reasons.push(
+                "WARNING: Tilt change rate is " +
+                rate.toFixed(4) +
+                " degrees/hour."
+            );
+
+        } else if (rate >= TILT_ALERT_RATE) {
+
+            risk = Math.max(risk, 1);
+
+            reasons.push(
+                "ALERT: Tilt change rate is " +
+                rate.toFixed(4) +
+                " degrees/hour."
+            );
+
+        } else {
+
+            reasons.push(
+                "Tilt change rate: " +
+                rate.toFixed(4) +
+                " degrees/hour. Below the alert threshold."
+            );
+        }
+
+    } else {
+
+        reasons.push(
+            "Tilt change rate: Insufficient successive readings."
+        );
+    }
+
+
+    // =================================
+    // E. DISPLAY OVERALL RISK LEVEL
+    // =================================
+
+    riskCard.className = "risk-card";
+
+
+    if (availableParameters === 0) {
+
+        riskCard.classList.add("risk-unknown");
+
+        riskLevel.textContent =
+            "DATA UNAVAILABLE";
+
+        riskReasons.innerHTML =
+            reasons.map(reason => "• " + reason).join("<br>");
+
+        return;
+    }
+
+
+    if (risk === 3) {
+
+        riskCard.classList.add("risk-evacuation");
+
+        riskLevel.textContent =
+            "EVACUATION";
+
+    } else if (risk === 2) {
+
+        riskCard.classList.add("risk-warning");
+
+        riskLevel.textContent =
+            "WARNING";
+
+    } else if (risk === 1) {
+
+        riskCard.classList.add("risk-alert");
+
+        riskLevel.textContent =
+            "ALERT";
+
+    } else {
+
+        riskCard.classList.add("risk-normal");
+
+        riskLevel.textContent =
+            "NORMAL";
+    }
+
+
+    riskReasons.innerHTML =
+        reasons.map(reason => "• " + reason).join("<br>");
+}
+
+
+// ========================================
+// 13. FORMAT SENSOR VALUES
+// ========================================
+
+function formatValue(value) {
+
+    if (
+        value === null ||
+        value === undefined ||
+        value === ""
+    ) {
+        return "--";
+    }
+
+    const number = Number(value);
+
+    if (!Number.isFinite(number)) {
+        return "--";
+    }
+
+    return number.toFixed(2);
+}
+
+
+// ========================================
+// 14. AUTOMATIC DATA REFRESH
+// ========================================
+
+// ThingSpeak refresh: every 20 seconds
+
+getThingSpeakData();
+
+setInterval(getThingSpeakData, 20000);
+
+
+// RISE refresh: every 10 minutes
+
+getRISERainfall();
+
+setInterval(getRISERainfall, 600000);
+
+</script>
+
+</body>
+</html>
